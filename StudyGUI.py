@@ -3,7 +3,6 @@
 import subprocess
 from tkinter import *
 import sys
-#subprocess.Popen([sys.executable, "cameraGUICode.py"])
 
 class productivityTracker:
     def __init__(self):
@@ -152,6 +151,8 @@ class productivityTracker:
         self.start_button = Button(self.window,text="Start Session",
             font=("Arial", 14),command=self.start_timer)
         self.start_button.pack(pady=10)
+        if self.start_button:
+            subprocess.Popen([sys.executable, "cameraGUICode.py"])
 
     def format_time(self, seconds):
         minutes = seconds // 60
