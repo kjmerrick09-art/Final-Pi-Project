@@ -3,6 +3,8 @@
 import subprocess
 from tkinter import *
 import sys
+import os 
+
 
 class productivityTracker:
     def __init__(self):
@@ -14,7 +16,9 @@ class productivityTracker:
         self.break_seconds = 0
         self.remaining_seconds = 0
         self.study_mode = True
-
+        
+        self.camera_process = None  
+        
         self.create_widgets()
         self.window.mainloop()
 
@@ -103,6 +107,8 @@ class productivityTracker:
             font=("Arial", 12), command=self.create_session)
 
         self.create_session_button.grid(row=7, column=1, pady=15)
+        self.error_label = Label(self.window, text="", fg="red", font=("Arial",11))
+        self.error_label.grid(row=8, column=1, pady=5)
         
     def create_session(self):
         topic = self.topic_entry.get()
@@ -151,9 +157,26 @@ class productivityTracker:
         self.start_button = Button(self.window,text="Start Session",
             font=("Arial", 14),command=self.start_timer)
         self.start_button.pack(pady=10)
-        if self.start_button:
-            subprocess.Popen([sys.executable, "cameraGUICode.py"])
+        
+        self.distraction_label = Label(
+        self.window, text="Distractions: 0",
+        font=("Arial", 14), fg="red")
 
+        self.distraction_label.pack(pady=5)
+        
+    def update_distraction_count(self):
+        if os.path.exists("distractions.txt"):
+            file = open("distractions.txt", "r")
+            count = file.read().strip()
+            file.close()
+            if count == "":
+                count = "0"
+
+            self.distraction_label.config(
+            text=f"Distractions: {count}")
+        self.window.after(
+        500, self.update_distraction_count)
+       
     def format_time(self, seconds):
         minutes = seconds // 60
         secs = seconds % 60
@@ -163,6 +186,46 @@ class productivityTracker:
         self.start_button.config(state=DISABLED)
         self.study_mode = True
         self.countdown()
+        with open("distractions.txt", "w") as file:
+            file.write("0")
+        subprocess.Popen([sys.executable, "cameraGUICode.py"])
+        self.update_distraction_count()
+        
+    def show_recap(self):
+        distractions = 0
+        if os.path.exists("distractions.txt"):
+            file = open("distractions.txt", "r")
+            count = file.read().strip()
+            file.close()
+            if count.isdigit():
+                distractions = int(count)
+
+        score = max(0,100 - distractions * 5)
+        for widget in self.window.winfo_children():
+            widget.destroy()
+
+        Label(self.window, text="SESSION COMPLETE",
+        font=("Arial", 24, "bold")).pack(pady=20)
+
+        Label(self.window, text=f"Topic: {self.topic}",
+        font=("Arial", 16)).pack(pady=10)
+
+        Label(self.window,
+        text=f"Study Time: {self.study_seconds // 60} Minutes",
+        font=("Arial", 16)).pack(pady=10)
+
+        Label(self.window,
+        text=f"Break Time: {self.break_seconds // 60} Minutes",
+        font=("Arial", 16)).pack(pady=10)
+
+        Label(self.window,text=f"Distractions: {distractions}",
+        font=("Arial", 16)).pack(pady=10)
+
+        Label(self.window,text=f"Focus Score: {score}%",
+        font=("Arial", 18, "bold")).pack(pady=10)
+
+        Button(self.window, text="Exit", font=("Arial", 12),
+        command=self.on_closing).pack(pady=20)
 
     def countdown(self):
         self.timer_label.config(
@@ -176,10 +239,19 @@ class productivityTracker:
                 self.study_mode = False
                 self.mode_label.config(text="BREAK TIME", fg="blue")
                 self.remaining_seconds = (self.break_seconds)
+                if self.camera_process is not None:
+                    self.camera_process.terminate()
+                    self.camera_process = None
+
                 self.countdown()
 
             else:
-                self.mode_label.config(text="SESSION COMPLETE", fg="purple")
-                self.timer_label.config(text="00:00")
+                if self.camera_process:
+                    self.camera_process.terminate()
+                    self.camera_process = None
+                    self.mode_label.config(text="SESSION COMPLETE", fg="purple")
+                    self.all_lights_off()
+                    self.show_recap()
     
+        
 product = productivityTracker()
