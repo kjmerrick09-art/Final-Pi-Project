@@ -4,7 +4,21 @@ import subprocess
 from tkinter import *
 import sys
 import os 
+import RPi.GPIO as GPIO
+GREEN = 20
+BLUE = 23
+RED = 5
 
+GPIO.setmode(GPIO.BCM)
+
+GPIO.setup(GREEN, GPIO.OUT)
+GPIO.setup(BLUE, GPIO.OUT)
+GPIO.setup(RED, GPIO.OUT)
+
+# Start with all lights off
+GPIO.output(GREEN, GPIO.LOW)
+GPIO.output(BLUE, GPIO.LOW)
+GPIO.output(RED, GPIO.LOW)
 
 class productivityTracker:
     def __init__(self):
@@ -21,6 +35,26 @@ class productivityTracker:
         
         self.create_widgets()
         self.window.mainloop()
+
+    def study_light(self):
+        GPIO.output(GREEN, GPIO.HIGH)
+        GPIO.output(BLUE, GPIO.LOW)
+        GPIO.output(RED, GPIO.LOW)
+
+    def break_light(self):
+        GPIO.output(GREEN, GPIO.LOW)
+        GPIO.output(BLUE, GPIO.HIGH)
+        GPIO.output(RED, GPIO.LOW)
+
+    def distraction_light(self):
+        GPIO.output(RED, GPIO.HIGH)
+
+    def clear_distraction_light(self):
+        GPIO.output(RED, GPIO.LOW)
+
+    def all_lights_off(self):
+        GPIO.output(GREEN, GPIO.LOW)
+        GPIO.output(BLUE, GPIO.LOW)
 
     def create_widgets(self):
         Label(self.window,text="Productive Study Methods:",
