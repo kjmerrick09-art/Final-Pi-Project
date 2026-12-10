@@ -219,6 +219,7 @@ class productivityTracker:
     def start_timer(self):
         self.start_button.config(state=DISABLED)
         self.study_mode = True
+        self.study_light()
         self.countdown()
         with open("distractions.txt", "w") as file:
             file.write("0")
@@ -271,6 +272,7 @@ class productivityTracker:
         else:
             if self.study_mode:
                 self.study_mode = False
+                self.break_light()
                 self.mode_label.config(text="BREAK TIME", fg="blue")
                 self.remaining_seconds = (self.break_seconds)
                 if self.camera_process is not None:
