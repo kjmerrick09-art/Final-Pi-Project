@@ -2,9 +2,15 @@ import cv2
 import tkinter as tk
 from tkinter import ttk
 from PIL import Image, ImageTk
+from picamera2 import Picamera2
 import time
- 
-# an important limitation is that it struggles with glasses, but by the time i figured that out, i had already finished too much of it.
+import RPi.GPIO as GPIO
+
+RED = 22
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(RED, GPIO.OUT)
+
+#an importnat limitation is that it struggles with glasses, but by the time i figured that out, i had already finished too much of it.
 class EyeTrackerGUI:
     def __init__(self, window, window_title):
         self.window = window
@@ -13,23 +19,28 @@ class EyeTrackerGUI:
         self.window.configure(bg="#1e1e1e")
         
         #this will load haar cascades, which is already pre trained
-        self.face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-        self.eye_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_eye.xml')
+        self.face_cascade=cv2.CascadeClassifier("/usr/share/opencv4/haarcascades/haarcascade_frontalface_default.xml")
+        self.eye_cascade=cv2.CascadeClassifier("/usr/share/opencv4/haarcascades/haarcascade_eye.xml")
         
-        #this will initialize camera module 3      
-        self.cap = cv2.VideoCapture(0)
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        #this will initialize camera module 3
+        self.picam2=Picamera2()
+        config=self.picam2.create_preview_configuration(main={"format":"RGB888","size":(640,480)})
+        self.picam2.configure(config)
+        self.picam2.start()
         
         #initialize variables for tracking attention
         self.looking_away_start_time = None
         self.warning_limit = 1.5 #triggers alert after 1.5 seconds
         
+        self.look_away_count = 0
+        self.distraction_active = False
+        
         self.setup_ui()
         
         self.update_frame()
         self.window.mainloop()
-                
+        
+        
     def setup_ui(self):
     #alert banner
         self.alert_label = tk.Label(
@@ -47,27 +58,36 @@ class EyeTrackerGUI:
         self.canvas.pack(pady=15)
 
         # Bottom Status Bar
-        self.status_label = tk.Label(self.window, text="Status: Looking at Screen",
-            font=("Arial", 12), bg="#1e1e1e", fg="#aaaaaa")
+        self.status_label = tk.Label(
+            self.window, 
+            text="Status: Looking at Screen", 
+            font=("Arial", 12), 
+            bg="#1e1e1e", 
+            fg="#aaaaaa"
+        )
         self.status_label.pack(side=tk.BOTTOM, fill=tk.X, pady=5)
 
     def update_frame(self):
-        ret, frame = self.cap.read()
-        if ret:
-            # flips the image horizontally to look like a mirror to prevnt confusion
-            frame = cv2.flip(frame, 1)
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        frame=self.picam2.capture_array()
+        if frame is not None:
             
+            #Flips image to look like a mirror
+            frame=cv2.flip(frame,1)
+            gray=cv2.cvtColor(frame,cv2.COLOR_RGB2GRAY)            
             # detect Faces
             faces = self.face_cascade.detectMultiScale(gray, scaleFactor=1.3, minNeighbors=5)
+            
             eyes_found = False
+            
             for (x, y, w, h) in faces:
                 cv2.rectangle(frame, (x, y), (x+w, y+h), (255, 0, 0), 2)
+                
                 roi_gray = gray[y:y+h, x:x+w]
                 roi_color = frame[y:y+h, x:x+w]
                 
                 # Detect Eyes specifically within the bounded face region
                 eyes = self.eye_cascade.detectMultiScale(roi_gray, scaleFactor=1.1, minNeighbors=10)
+                
                 if len(eyes) > 0:
                     eyes_found = True
                     for (ex, ey, ew, eh) in eyes:
@@ -81,10 +101,18 @@ class EyeTrackerGUI:
                 else:
                     duration = time.time() - self.looking_away_start_time
                     if duration >= self.warning_limit:
+                        if not self.distraction_active:
+                            self.look_away_count += 1
+                            GPIO.output(RED, GPIO.HIGH)
+                            with open("distractions.txt", "w") as file:
+                                file.write(str(self.look_away_count))
+                                
+                            self.distraction_active = True
                         self.trigger_warning(f"WARNING: LOOK AWAY DETECTED ({duration:.1f}s)")
             else:
-                #restart timer when the eyes are visible
                 self.looking_away_start_time = None
+                self.distraction_active = False
+                GPIO.output(RED, GPIO.LOW)
                 self.clear_warning()
 
             # render camera input to tkinter canvas
@@ -107,11 +135,10 @@ class EyeTrackerGUI:
 
     def __del__(self):
         # clears resources after exiting the program
-        if self.cap.isOpened():
-            self.cap.release()
+        if hasattr(self,"picam2"):
+            self.picam2.stop()
 
 # runs the program
 if __name__ == "__main__":
     root = tk.Tk()
     app = EyeTrackerGUI(root, "Pi Camera Module 3 - Attention Monitor")
-        
