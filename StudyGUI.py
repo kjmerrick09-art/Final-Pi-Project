@@ -3,11 +3,12 @@
 import subprocess
 from tkinter import *
 import sys
-import os 
+import os
 import RPi.GPIO as GPIO
+
 GREEN = 20
-BLUE = 23
-RED = 5
+BLUE = 20
+RED = 3
 
 GPIO.setmode(GPIO.BCM)
 
@@ -31,11 +32,11 @@ class productivityTracker:
         self.remaining_seconds = 0
         self.study_mode = True
         
-        self.camera_process = None  
+        self.camera_process = None
         
         self.create_widgets()
         self.window.mainloop()
-
+        
     def study_light(self):
         GPIO.output(GREEN, GPIO.HIGH)
         GPIO.output(BLUE, GPIO.LOW)
@@ -55,7 +56,8 @@ class productivityTracker:
     def all_lights_off(self):
         GPIO.output(GREEN, GPIO.LOW)
         GPIO.output(BLUE, GPIO.LOW)
-
+        GPIO.output(RED, GPIO.LOW)
+    
     def create_widgets(self):
         Label(self.window,text="Productive Study Methods:",
             font=("Arial", 16, "bold")).grid(row=0, column=0,
@@ -210,6 +212,19 @@ class productivityTracker:
             text=f"Distractions: {count}")
         self.window.after(
         500, self.update_distraction_count)
+        
+    def start_camera(self):
+        if self.camera_process is None:
+            self.camera_process = subprocess.Popen(
+            [sys.executable, "cameraGUIcode.py"])
+        self.study_light()
+
+    def stop_camera(self):
+        if self.camera_process:
+            self.camera_process.terminate()
+            self.camera_process = None
+        self.break_light()
+        
        
     def format_time(self, seconds):
         minutes = seconds // 60
@@ -219,12 +234,11 @@ class productivityTracker:
     def start_timer(self):
         self.start_button.config(state=DISABLED)
         self.study_mode = True
-        self.study_light()
-        self.countdown()
+        self.countdown()        
+
         with open("distractions.txt", "w") as file:
             file.write("0")
-        subprocess.Popen([sys.executable, "cameraGUICode.py"])
-        self.update_distraction_count()
+        self.start_camera()
         
     def show_recap(self):
         distractions = 0
@@ -272,22 +286,13 @@ class productivityTracker:
         else:
             if self.study_mode:
                 self.study_mode = False
-                self.break_light()
                 self.mode_label.config(text="BREAK TIME", fg="blue")
                 self.remaining_seconds = (self.break_seconds)
-                if self.camera_process is not None:
-                    self.camera_process.terminate()
-                    self.camera_process = None
-
+                self.stop_camera()
                 self.countdown()
-
+                
             else:
-                if self.camera_process:
-                    self.camera_process.terminate()
-                    self.camera_process = None
-                    self.mode_label.config(text="SESSION COMPLETE", fg="purple")
-                    self.all_lights_off()
-                    self.show_recap()
-    
-        
+                self.mode_label.config(text="SESSION COMPLETE", fg="purple")
+                self.show_recap()
+           
 product = productivityTracker()
