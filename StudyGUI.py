@@ -233,6 +233,7 @@ class productivityTracker:
 
     def start_timer(self):
         self.start_button.config(state=DISABLED)
+        self.update_distraction_count()
         self.study_mode = True
         self.countdown()        
 
