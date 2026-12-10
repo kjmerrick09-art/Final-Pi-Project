@@ -7,8 +7,8 @@ import os
 import RPi.GPIO as GPIO
 
 GREEN = 20
-BLUE = 20
-RED = 3
+BLUE = 23
+RED = 5
 
 GPIO.setmode(GPIO.BCM)
 
@@ -288,12 +288,14 @@ class productivityTracker:
             if self.study_mode:
                 self.study_mode = False
                 self.mode_label.config(text="BREAK TIME", fg="blue")
+                self.break_light()
                 self.remaining_seconds = (self.break_seconds)
                 self.stop_camera()
                 self.countdown()
                 
             else:
                 self.mode_label.config(text="SESSION COMPLETE", fg="purple")
+                self.all_lights_off()
                 self.show_recap()
            
 product = productivityTracker()
